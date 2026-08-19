@@ -1,0 +1,147 @@
+-- โหลด Services
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- ตั้งค่า Remote
+local _re = ReplicatedStorage:WaitForChild("RE"):WaitForChild("PlayerToolEvent")
+
+-- ข้อมูล Payload ส่วนท้าย (Suffix Payload)
+local suffixPayload = "%30%33%34%34%36%34%31%36%33%35%38%60%08%60%08%00%E2%80%AE%69%64%AB%F0%0F%9F%AB%9F%A4%F0%0A%7F%AB%90%F0%AB%90%F9%F0%A4%99%F0%A4%F0%A4%44%90%F0%A4%F0%A4%25%30%31%32%39%35%38%9F%08%60%08%00%E2%80%AE%69%64%AB%F0%0F%9F%AB%9F%A4%F0%0A%7F%AB%90%F0%AB%90%F9%F0%A4%99%F0%A4%F0%A4%44%90%F0%A4%F0%A4%EA%E5%69%64%AB%F0%0F%9F%AB%9F%A4%F0%0A%7F%AB%90%F0%AB%90%F9%F0%A4%99%F0%A4%F0%A4%44%90%F0%A4%F0%A4%AE%E5%69%64%AB%F0%0F%9F%AB%9F%A4%F0%0A%7F%AB%90%F0%AB%90%F9%F0%A4%99%F0%A4%F0%A4%44%90%F0%A4%F0%A4%AE%E5%69%64%AB%F0%0F%9F%AB%9F%A4%F0%0A%7F%AB%90%F0%AB%90%F9%F0%A4%99%F0%A4%F0%A4%44%90%F0%A4%F0%A4%AE%E5"
+
+-- ฟังก์ชัน Encode URL เบื้องต้น
+local function simpleUrlEncode(str)
+    local hex = "0123456789ABCDEF"
+    local result = ""
+    for i = 1, #str do
+        local b = string.byte(str, i)
+        result = result .. "%" .. string.sub(hex, math.floor(b/16)+1, math.floor(b/16)+1) .. string.sub(hex, (b%16)+1, (b%16)+1)
+    end
+    return result
+end
+
+-- ฟังก์ชันจำลอง _wrap และ buildPayload
+local function _wrap()
+    return "BaseData"
+end
+
+local function buildPayload(rawId)
+    return _wrap() .. simpleUrlEncode(rawId) .. " " .. suffixPayload
+end
+
+-- ฟังก์ชันเช็คชื่อเพลง
+local function tryGetProductInfo(input)
+    local num = tonumber(input)
+    if not num then return nil, "Invalid ID" end
+    local success, info = pcall(function()
+        return MarketplaceService:GetProductInfo(num)
+    end)
+    return success and info or nil
+end
+
+-- ระบบสีรุ้ง
+local function getRainbowColor(offset)
+    local hue = (tick() * 0.8 + offset) % 1
+    return Color3.fromHSV(hue, 6, 1)
+end
+
+-- สร้างหน้าต่าง UI (MusicPanel)
+local player = Players.LocalPlayer
+local _g = Instance.new("ScreenGui")
+_g.Name = "MusicPanel"
+_g.ResetOnSpawn = false
+_g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+_g.Parent = player:WaitForChild("PlayerGui")
+
+local _fr = Instance.new("Frame")
+_fr.Size = UDim2.new(0, 300, 0, 210)
+_fr.Position = UDim2.new(0.5, -150, 0.5, -105)
+_fr.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+_fr.BackgroundTransparency = 0.45
+_fr.BorderSizePixel = 0
+_fr.Active = true
+_fr.Visible = true
+_fr.Parent = _g
+Instance.new("UICorner", _fr).CornerRadius = UDim.new(0, 12)
+
+local _frs = Instance.new("UIStroke", _fr)
+_frs.Thickness = 2.5
+
+-- Title Bar (แถบหัวข้อด้านบน)
+local _tb = Instance.new("Frame")
+_tb.Size = UDim2.new(1, 0, 0, 44)
+_tb.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+_tb.BackgroundTransparency = 0.3
+_tb.BorderSizePixel = 0
+_tb.Parent = _fr
+Instance.new("UICorner", _tb).CornerRadius = UDim.new(0, 12)
+
+for i = 1, 3 do
+    local dot = Instance.new("Frame", _tb)
+    dot.Size = UDim2.new(0, 8, 0, 8)
+    dot.Position = UDim2.new(0, 12 + (i-1)*14, 0.5, -4)
+    dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    dot.BorderSizePixel = 0
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+end
+
+local _sl = Instance.new("TextLabel")
+_sl.Size = UDim2.new(1, -24, 0, 28)
+_sl.Position = UDim2.new(0, 12, 0, 52)
+_sl.BackgroundTransparency = 1
+_sl.Text = "🎵 ค้นหาเพลงโดยใส่ไอดีที่ด้านล่าง..."
+_sl.TextColor3 = Color3.fromRGB(255, 255, 255)
+_sl.TextSize = 11
+_sl.Font = Enum.Font.Code
+_sl.TextXAlignment = Enum.TextXAlignment.Left
+_sl.Parent = _fr
+
+-- ช่องกรอกไอดี (TextBox)
+local _ib = Instance.new("TextBox")
+_ib.Size = UDim2.new(1, -24, 0, 34)
+_ib.Position = UDim2.new(0, 12, 0, 104)
+_ib.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+_ib.BackgroundTransparency = 0.5
+_ib.PlaceholderText = "ใส่ ID เพลง"
+_ib.TextColor3 = Color3.fromRGB(255, 255, 255)
+_ib.TextSize = 13
+_ib.Font = Enum.Font.Code
+_ib.ClearTextOnFocus = true
+_ib.Parent = _fr
+Instance.new("UICorner", _ib).CornerRadius = UDim.new(0, 6)
+
+-- ปุ่มเล่นเพลง (Play Button)
+local _pb = Instance.new("TextButton")
+_pb.Size = UDim2.new(1, -24, 0, 36)
+_pb.Position = UDim2.new(0, 12, 0, 148)
+_pb.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+_pb.BackgroundTransparency = 0.5
+_pb.Text = "▶ เล่นเพลง"
+_pb.TextColor3 = Color3.fromRGB(255, 255, 255)
+_pb.TextSize = 13
+_pb.Font = Enum.Font.Code
+_pb.BorderSizePixel = 0
+_pb.Parent = _fr
+Instance.new("UICorner", _pb).CornerRadius = UDim.new(0, 8)
+
+-- เอฟเฟกต์สีรุ้งวิ่งเปลี่ยนสี
+RunService.RenderStepped:Connect(function()
+    _frs.Color = getRainbowColor(0)
+    _pb.TextColor3 = getRainbowColor(1)
+end)
+
+-- กดปุ่มเพื่อสร้าง Payload และส่งรีโมท
+_pb.MouseButton1Click:Connect(function()
+    local rawId = _ib.Text:match("%d+")
+    if not rawId then return end
+    
+    local finalPayload = buildPayload(rawId)
+    _re:FireServer(finalPayload)
+    
+    _pb.Text = "PLAYING..."
+    task.wait(1)
+    _pb.Text = "▶ เล่นเพลง"
+end)
+
+print("🎵 Music Panel Loaded Successfully!")
